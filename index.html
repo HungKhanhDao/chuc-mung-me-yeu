@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chúc mừng mẹ yêu!</title>
+  <style>
+    html,body{height:100%;margin:0;background:#000;overflow:hidden;font-family:system-ui,Segoe UI,Roboto}
+    #container{width:100%;height:100%;position:relative}
+    .caption{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;color:#fff;font-size:13px;opacity:.95;text-align:center}
+    a.credit{color:#ddd;text-decoration:none;font-size:12px}
+    /* Loading/fallback message */
+    #message{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#ddd;font-size:16px;text-align:center;padding:12px;background:rgba(0,0,0,0.4);border-radius:8px}
+    canvas{display:block}
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+  <div id="message">Đang tải... Nếu bạn chỉ thấy màn hình đen, hãy mở trang bằng trình duyệt hỗ trợ WebGL (Chrome, Edge, Safari). Kéo/Chạm để xoay.</div>
+  <div class="caption">Chúc mừng mẹ yêu! — Quét mã QR để mở trang này 🎉<br><a class="credit" href="#">Tùy chỉnh: sửa file HTML</a></div>
+
+  <!-- Three.js and GSAP from CDN -->
+  <script src="https://unpkg.com/three@0.154.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.154.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://unpkg.com/gsap@3.12.2/dist/gsap.min.js"></script>
+
+  <script>
+  // -------------------------
+  // CONFIG
+  // -------------------------
+  const TEXT_LINES = [
+    "Chúc mừng người phụ nữ xinh đẹp và vĩ đại nhất trong lòng con.",
+    "Con luôn tự hào và thấy may mắn khi được làm con của mẹ.",
+    "Chúc mẹ yêu ngày 20.10 thật hạnh phúc và tình yêu bên những người thân thương.",
+    "Chúc mẹ có một ngày 20.10 thật ý nghĩa và tràn ngập tình yêu thương của gia đình.",
+    "Con mong mẹ luôn mạnh khỏe, an vui bên con cháu.",
+    "Chúc mẹ ngày càng trẻ đẹp, làm ăn ngày càng phát đạt."
+  ];
+
+  const HEART_PARTICLE_COUNT = 1400;
+  const TEXT_RING_RADIUS = 80;
+  const TEXT_SIZE = 28;
+
+  const container = document.getElementById('container');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 2000);
+  camera.position.set(0, 30, 220);
+
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio ? window.devicePixelRatio : 1);
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  controls.minPolarAngle = 0.4;
+  controls.maxPolarAngle = Math.PI/1.6;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.3);
+  dir.position.set(0,50,100);
+  scene.add(dir);
+
+  // starfield
+  function makeStarField(count){
+    const geom = new THREE.BufferGeometry();
+    const pos = new Float32Array(count*3);
+    for(let i=0;i<count;i++){
+      const r = 700;
+      const phi = Math.acos(2*Math.random()-1);
+      const theta = 2*Math.PI*Math.random();
+      pos[3*i] = r*Math.sin(phi)*Math.cos(theta);
+      pos[3*i+1] = r*Math.sin(phi)*Math.sin(theta);
+      pos[3*i+2] = r*Math.cos(phi);
+    }
+    geom.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    const mat = new THREE.PointsMaterial({size:1.2, color:0x888888, transparent:true, opacity:0.85});
+    const points = new THREE.Points(geom, mat);
+    scene.add(points);
+  }
+  makeStarField(800);
+
+  // heart particles
+  function heartPoint(t){
+    const x = 16*Math.pow(Math.sin(t),3);
+    const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+    return [x, y];
+  }
+
+  const heartGeom = new THREE.BufferGeometry();
+  const positions = new Float32Array(HEART_PARTICLE_COUNT*3);
+  for(let i=0;i<HEART_PARTICLE_COUNT;i++){
+    const t = Math.random()*Math.PI*2;
+    const [hx, hy] = heartPoint(t);
+    const scale = 3.6;
+    const px = hx * scale + (Math.random()-0.5)*4;
+    const py = hy * scale + (Math.random()-0.5)*4 - 20;
+    const pz = (Math.random()-0.5)*20;
+    positions[3*i] = px;
+    positions[3*i+1] = py;
+    positions[3*i+2] = pz;
+  }
+  heartGeom.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  const heartMat = new THREE.PointsMaterial({size:2.6, color:0xff2d6f, transparent:true, depthWrite:false});
+  const heartPoints = new THREE.Points(heartGeom, heartMat);
+  heartPoints.name = 'heart';
+  scene.add(heartPoints);
+
+  // glow layer
+  const glowGeom = heartGeom.clone();
+  const glowMat = new THREE.PointsMaterial({size:7.0, color:0xff7fa8, transparent:true, opacity:0.12, depthWrite:false});
+  const glow = new THREE.Points(glowGeom, glowMat);
+  scene.add(glow);
+
+  // center sprite created from canvas to avoid external images
+  function makeCircleSprite(color='#ff7fa8', size=64){
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    // draw radial gradient circle
+    const grd = ctx.createRadialGradient(64,64,8,64,64,64);
+    grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grd.addColorStop(0.15, color);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(64,64,60,0,Math.PI*2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.SpriteMaterial({map:tex,transparent:true,opacity:0.95});
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(size,size,1);
+    return sp;
+  }
+  const centerSprite = makeCircleSprite('#ff2d6f', 36);
+  centerSprite.position.set(0,-18,0);
+  scene.add(centerSprite);
+
+  // text sprites
+  function makeTextSprite(message, fontSize=TEXT_SIZE){
+    const padding = 30;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+    const metrics = ctx.measureText(message);
+    const w = Math.ceil(metrics.width) + padding*2;
+    const h = Math.ceil(fontSize*1.6) + padding*2;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.clearRect(0,0,w,h);
+    ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#ffffff';
+    wrapText(ctx, message, w/2, h/2, w-40, fontSize);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    const mat = new THREE.SpriteMaterial({map:tex, transparent:true});
+    const sp = new THREE.Sprite(mat);
+    const scaleFactor = 0.15;
+    sp.scale.set(w*scaleFactor, h*scaleFactor, 1);
+    return sp;
+  }
+  // helper to wrap long lines into multiple lines on canvas
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+    const words = text.split(' ');
+    let line = '';
+    const lines = [];
+    for(let n=0;n<words.length;n++){
+      const testLine = line + words[n] + ' ';
+      const metrics = ctx.measureText(testLine);
+      if(metrics.width > maxWidth && n>0){
+        lines.push(line);
+        line = words[n] + ' ';
+      } else {
+        line = testLine;
+      }
+    }
+    lines.push(line);
+    // draw centered
+    const totalHeight = lines.length*lineHeight;
+    let startY = y - totalHeight/2 + lineHeight/2;
+    for(let i=0;i<lines.length;i++){
+      ctx.fillText(lines[i].trim(), x, startY + i*lineHeight);
+    }
+  }
+
+  const textGroup = new THREE.Group();
+  for(let i=0;i<TEXT_LINES.length;i++){
+    const sp = makeTextSprite(TEXT_LINES[i]);
+    const ang = (i / TEXT_LINES.length) * Math.PI*2;
+    const x = Math.cos(ang) * TEXT_RING_RADIUS;
+    const z = Math.sin(ang) * TEXT_RING_RADIUS;
+    sp.position.set(x, -30, z);
+    textGroup.add(sp);
+  }
+  scene.add(textGroup);
+
+  const textGroup2 = textGroup.clone();
+  textGroup2.scale.set(0.75,0.75,0.75);
+  textGroup2.position.y = -8;
+  scene.add(textGroup2);
+
+  const textGroup3 = textGroup.clone();
+  textGroup3.scale.set(0.5,0.5,0.5);
+  textGroup3.position.y = 6;
+  scene.add(textGroup3);
+
+  // animations
+  function pulseHeart(){
+    gsap.to(heartPoints.scale, {x:1.06, y:1.06, z:1.06, duration:0.55, yoyo:true, repeat:-1, ease:'sine.inOut'});
+    gsap.to(glow.scale, {x:1.06, y:1.06, z:1.06, duration:0.55, yoyo:true, repeat:-1, ease:'sine.inOut'});
+    gsap.fromTo(centerSprite.scale, {x:28,y:28,z:1}, {x:40,y:40,z:1, duration:0.55, yoyo:true, repeat:-1, ease:'sine.inOut'});
+  }
+  pulseHeart();
+
+  gsap.to(textGroup.rotation, {y:Math.PI*2, duration:38, repeat:-1, ease:'linear'});
+  gsap.to(textGroup2.rotation, {y:-Math.PI*2, duration:52, repeat:-1, ease:'linear'});
+  gsap.to(textGroup3.rotation, {y:Math.PI*2, duration:68, repeat:-1, ease:'linear'});
+
+  const clock = new THREE.Clock();
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    const posAttr = heartGeom.getAttribute('position');
+    for(let i=0;i<posAttr.count;i++){
+      const ix = 3*i, iy = ix+1, iz = ix+2;
+      posAttr.array[iz] = (Math.sin(t*1.2 + i*0.01) * 2) + (Math.cos(i*0.2)*1);
+    }
+    posAttr.needsUpdate = true;
+
+    [textGroup, textGroup2, textGroup3].forEach(group=>{
+      group.children.forEach((sp,i)=>{
+        sp.quaternion.copy(camera.quaternion);
+      });
+    });
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // hide loading message when scene renders first frame
+  let firstFrame = true;
+  renderer.setAnimationLoop(()=>{
+    if(firstFrame){
+      const msg = document.getElementById('message');
+      if(msg) msg.style.display = 'none';
+      firstFrame = false;
+      renderer.setAnimationLoop(null); // stop special loop
+      animate();
+    }
+  });
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  if(/Mobi|Android/i.test(navigator.userAgent)){
+    controls.enableRotate = true;
+    controls.rotateSpeed = 0.3;
+    controls.enableZoom = false;
+  }
+
+  </script>
+</body>
+</html>
